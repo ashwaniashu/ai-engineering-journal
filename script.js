@@ -1,6 +1,6 @@
 
 const buttons = document.querySelectorAll(".filter");
-const cards = document.querySelectorAll(".article-card");
+const cards = document.querySelectorAll("#article-list .article-card");
 const featuredStory = document.querySelector(".featured-story");
 const search = document.querySelector("#search");
 const emptyState = document.querySelector("#empty-state");

@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/</loc></url>
-  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/articles/rag-pipeline.html</loc></url>
   <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/articles/ai-agents.html</loc></url>
   <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/articles/ai-system-design.html</loc></url>
   <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/articles/knowledge-graphs.html</loc></url>
   <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/articles/llm-evaluation.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/articles/rag-pipeline.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/labs.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/learn.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/architectures.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/projects.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/interview.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/challenges.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/author.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/mcp-a2a.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/context-engineering.html</loc></url>
+  <url><loc>https://ashwaniashu.github.io/ai-engineering-journal/llmops.html</loc></url>
 </urlset>

@@ -1,0 +1,1 @@
+"use strict";const idx=Math.floor(Date.now()/86400000)%7;const sec=document.getElementById("challenge-"+idx);const link=document.createElement("a");link.href="#"+sec.id;link.textContent=sec.querySelector("h2").textContent;const box=document.getElementById("daily-challenge");box.textContent="Today’s featured challenge: ";box.append(link);

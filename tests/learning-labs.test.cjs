@@ -1,0 +1,11 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const l=require('../labs.js');
+test('RAG count and invalid overlap',()=>{assert.match(l.rag({tokens:100000,chunk:512,overlap:64,k:5,budget:8192}),/224/);assert.match(l.rag({tokens:1,chunk:2,overlap:2,k:1,budget:1}),/Overlap/);});
+test('Cost calculator',()=>assert.match(l.cost({requests:1000,input:2000,output:500,ip:1,op:4}),/\$4\n30-day model cost: \$120/));
+test('Agent blocks unauthorized write and bounds retries',()=>{assert.match(l.agent({intent:'write',approved:'no',failure:'none',retry:1}),/Approval missing/);assert.match(l.agent({intent:'read',approved:'yes',failure:'always',retry:0}),/Retry budget exhausted/);assert.match(l.agent({intent:'read',approved:'yes',failure:'once',retry:1}),/attempt 2: success/);});
+test('Graph cycles terminate',()=>assert.match(l.graph({start:'A',depth:5}),/Unique nodes: 5/));
+test('Critical claim overrides perfect score',()=>assert.match(l.eval({accuracy:5,ground:5,relevance:5,critical:'yes',threshold:80}),/BLOCK/));
+test('Equal attention weights',()=>assert.equal((l.attention({a:1,b:1,c:1}).match(/33\.33%/g)||[]).length,3));
+test('Vector edge cases',()=>{assert.match(l.similarity({ax:0,ay:0,bx:1,by:1}),/undefined/);assert.match(l.similarity({ax:1,ay:0,bx:1,by:0}),/Cosine similarity: 1/);});
+test('Context budget',()=>assert.match(l.context({window:10,system:3,history:3,retrieved:3,generation:3}),/Over budget by 2/));
+test('Capacity',()=>assert.match(l.capacity({rps:26,latency:2,workers:50}),/queueing risk/));
+test('MCP authorization',()=>{assert.match(l.mcp({tool:'write',scope:'read',valid:'yes',approval:'yes'}),/DENY/);assert.match(l.mcp({tool:'write',scope:'write',valid:'yes',approval:'yes'}),/ALLOW/);});

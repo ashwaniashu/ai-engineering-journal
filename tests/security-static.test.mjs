@@ -63,7 +63,7 @@ test("particle background initializes the slim engine and respects accessibility
 test("homepage presents an editorial hero, featured guide, latest articles, and working topic links", () => {
   const hero = homePage.slice(homePage.indexOf('<section class="hero"'), homePage.indexOf("</section>"));
   const featured = homePage.slice(homePage.indexOf('<section class="featured-section"'), homePage.indexOf('<section id="articles"'));
-  const latest = homePage.slice(homePage.indexOf('<section id="articles"'), homePage.indexOf('<section id="topics"'));
+  const latest = homePage.slice(homePage.indexOf('<section id="articles"'), homePage.indexOf('<section id="learning"'));
   const topics = homePage.slice(homePage.indexOf('<section id="topics"'), homePage.indexOf('<section id="about"'));
 
   assert.match(hero, /Beyond the Hype\.\s*<span>Into the Intelligence\.<\/span>/);
@@ -72,7 +72,7 @@ test("homepage presents an editorial hero, featured guide, latest articles, and 
   assert.match(featured, /href="articles\/rag-pipeline\.html"/);
   assert.match(featured, /data-topic="GenAI\|LLMs\|RAG\|Tutorials"/);
   assert.match(featured, /data-bookmark-slug="rag-pipeline"/);
-  assert.equal((latest.match(/class="article-card"/g) || []).length, 3);
+  assert.equal((latest.match(/class="article-card"/g) || []).length, 8);
   assert.match(latest, /id="search"/);
   assert.match(latest, /data-topic="Harness Engineering"/);
   assert.match(topics, /href="articles\/rag-pipeline\.html"/);
@@ -82,14 +82,14 @@ test("homepage presents an editorial hero, featured guide, latest articles, and 
   assert.match(homeScript, /const featuredStory = document\.querySelector\("\.featured-story"\)/);
 });
 
-test("author profile and structured data use the supplied AI architect positioning", () => {
+test("author profile and structured data use the AI engineer positioning", () => {
   const about = homePage.slice(homePage.indexOf('<section id="about"'));
   assert.match(about, /<h2>Ashwani Ashu<\/h2>/);
-  assert.match(about, /AI Architect · Agentic Systems · Frontier AI/);
+  assert.match(about, /AI Engineer · Agentic Systems · Applied AI/);
   assert.match(about, /agentic AI and reasoning engines/);
   assert.match(about, /Design intelligence\. Architect the future\./);
   assert.match(about, /href="https:\/\/www\.linkedin\.com\/in\/ashwani-kumar-ashu-839019b1\/"/);
-  assert.match(homePage, /"jobTitle": "AI Architect"/);
+  assert.match(homePage, /"jobTitle": "AI Engineer"/);
   assert.match(homePage, /"name": "Ashwani Ashu"/);
   assert.match(homePage, /#ashwani-ashu/);
   assert.doesNotMatch(homePage, /Kumar Ashwani|#kumar-ashwani/);
