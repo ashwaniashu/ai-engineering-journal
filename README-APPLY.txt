@@ -12,6 +12,9 @@ Published pages:
 - articles/rag-pipeline.html: RAG pipeline architecture.
 - articles/ai-agents.html: AI agent tools, state, and control loops.
 - articles/ai-system-design.html: production GenAI system design.
+- articles/knowledge-graphs.html: knowledge graphs and GraphRAG reference design.
+- articles/llm-evaluation.html: LLM-as-a-Judge and evaluation reference design.
+- assets/diagrams/: five original, responsive SVG architecture illustrations.
 
 When publishing a page:
 1. Give it a distinct, accurate title, description, H1, canonical URL, and visible author attribution.

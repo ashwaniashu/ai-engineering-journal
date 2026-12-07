@@ -39,6 +39,14 @@
       title: "GenAI System Design",
       url: "articles/ai-system-design.html"
     },
+    "knowledge-graphs": {
+      title: "Knowledge Graphs & GraphRAG",
+      url: "articles/knowledge-graphs.html"
+    },
+    "llm-evaluation": {
+      title: "LLM-as-a-Judge & Evaluation",
+      url: "articles/llm-evaluation.html"
+    },
     "agentic-systems-production": {
       title: "Production Agentic AI Systems",
       url: "articles/premium.html"

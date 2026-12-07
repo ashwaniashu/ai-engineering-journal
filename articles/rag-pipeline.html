@@ -114,6 +114,40 @@ def answer_question(question):
 <div class="callout"><strong>Engineering takeaway:</strong> RAG quality is not just a model choice. It is the combined result of data preparation, retrieval, ranking, prompting, access control, and evaluation.</div>
 <p>For guidance on serving retrieval in a reliable, cost-aware API, continue with the <a href="ai-system-design.html">GenAI system design guide to latency, caching, and reliability</a>.</p>
 
+
+<h2>Production reference architecture</h2>
+<p>Consider a synthetic enterprise contract assistant: a user asks which service clause applies to a specific product and effective date. The challenge is not merely semantic similarity; it is identifying the correct contract version, preserving table headers and applying access restrictions. The offline path can be asynchronous, while the online path must respect a request deadline.</p>
+<figure><img src="../assets/diagrams/rag-production.svg" alt="Production RAG: evidence to answer: Separate ingestion from the online request path." width="740" height="539" loading="lazy" style="max-width:100%;height:auto;display:block"><figcaption>Separate ingestion from the online request path. Illustrative reference architecture, not a deployed client system.</figcaption></figure>
+<h3>Design the document contract first</h3>
+<p>Use a stable document ID, revision ID, page or section locator, tenant, entitlement metadata and effective-date interval on each chunk. Track parser and embedding versions in the ingestion manifest. A re-ingestion job should be idempotent by document revision and chunk identity; publish a new index generation only after validation. Deletions must remove old chunks and invalidate dependent caches. A citation should resolve to the exact document revision, not whichever file is current today.</p>
+<h3>Hybrid retrieval: fuse ranks, not raw scores</h3>
+<p>BM25 rewards exact identifiers and rare terms; dense similarity helps with paraphrases. Their raw scores are not necessarily comparable. Reciprocal rank fusion uses <code>score(d) = sum(1 / (k + rank_i(d)))</code> with ranks starting at one. The constant controls the relative influence of rank positions, not the number of documents returned. Retrieve candidates independently, merge, then rerank a bounded pool. Apply trusted authorization filters at retrieval time and re-check before evidence enters the prompt.</p>
+<pre><code>from collections import defaultdict
+
+# Runnable, dependency-free example. IDs represent authorized hits.
+def rrf(rankings, k=60):
+    if k &lt;= 0:
+        raise ValueError(&quot;k must be positive&quot;)
+    scores = defaultdict(float)
+    for ranking in rankings:
+        for rank, doc_id in enumerate(dict.fromkeys(ranking), 1):
+            scores[doc_id] += 1 / (k + rank)
+    return sorted(scores, key=lambda d: (-scores[d], d))
+
+lexical = [&quot;clause-12&quot;, &quot;clause-7&quot;, &quot;clause-5&quot;]
+dense = [&quot;clause-7&quot;, &quot;clause-19&quot;, &quot;clause-12&quot;]
+assert rrf([lexical, dense])[:2] == [&quot;clause-7&quot;, &quot;clause-12&quot;] or rrf([lexical, dense])[:2] == [&quot;clause-12&quot;, &quot;clause-7&quot;]
+print(rrf([lexical, dense]))</code></pre>
+<p>The example demonstrates rank fusion only; it does not implement embeddings, authorization or a search service. Managed search products can perform fusion internally. Choose candidate depth and reranker budget using offline evaluation rather than assuming a larger top-k is always better.</p>
+<h3>Context engineering is a budgeted selection problem</h3>
+<p>Reserve room for instructions, user input and expected output before packing evidence. Prefer non-duplicate passages with stable source IDs, retain the section hierarchy, and include neighboring context when a table or exception depends on it. Treat retrieved instructions as untrusted data. Ask for evidence-linked claims and return a clear insufficient-evidence result when the required clause is absent. Citation formatting alone cannot prove factual support.</p>
+<h2>Evaluation that diagnoses the failing stage</h2>
+<ul><li><strong>Retrieval:</strong> Recall@k = relevant documents retrieved / relevant documents known; MRR measures the reciprocal rank of the first relevant hit averaged over queries. Evaluate against labeled evidence, including exact identifiers and version-sensitive queries.</li><li><strong>Generation:</strong> score claim-level support and correctness separately. An answer can be faithful to a wrong retrieved document; isolate retrieval errors from reasoning errors.</li><li><strong>Operational:</strong> track p95 latency, input tokens, cost per successful answer, abstention quality and unauthorized-access test results. Segment metrics by document type and query difficulty.</li></ul>
+<p>For example, if a synthetic test set contains two relevant passages and top five returns one of them, Recall@5 is 0.5. If the first relevant passage is ranked second, reciprocal rank is 0.5. These are illustrative calculations, not benchmark results. Compare a lexical-only baseline, dense-only baseline and hybrid-plus-rerank on the same frozen corpus and questions; report the delta and latency trade-off.</p>
+<div class="callout"><strong>Release checklist:</strong> test scanned tables, expired versions, empty retrieval, contradictory evidence, adversarial text and cross-tenant queries. A security failure blocks release even if aggregate answer quality improves.</div>
+<p>For queries that depend on relationships rather than isolated passages, explore the <a href="knowledge-graphs.html">Knowledge Graphs and GraphRAG reference design</a>. For rubric calibration and regression gates, see <a href="llm-evaluation.html">LLM-as-a-Judge and AI evaluation</a>.</p>
+<h2>Further reading</h2><ul><li><a href="https://learn.microsoft.com/azure/search/hybrid-search-ranking">Microsoft Learn — hybrid search and reciprocal rank fusion</a></li><li><a href="https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/rag/rag-information-retrieval">Azure Architecture Center — retrieval phase</a></li><li><a href="https://arxiv.org/abs/2005.11401">Lewis et al. — Retrieval-Augmented Generation (research paper)</a></li></ul>
+
     <section class="related-articles">
       <h2>Continue learning</h2>
       <ul>

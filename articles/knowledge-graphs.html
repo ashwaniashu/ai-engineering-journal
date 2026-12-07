@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowledge Graphs & GraphRAG: Relationship-Aware Retrieval | AI Engineering Journal</title>
+  <meta name="description" content="A practical reference design for knowledge graphs, entity resolution, bounded traversal and evidence-grounded retrieval.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://ashwaniashu.github.io/ai-engineering-journal/articles/knowledge-graphs.html">
+  <meta name="author" content="Ashwani Ashu">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Knowledge Graphs & GraphRAG: Relationship-Aware Retrieval | AI Engineering Journal">
+  <meta property="og:description" content="A practical reference design for knowledge graphs, entity resolution, bounded traversal and evidence-grounded retrieval.">
+  <meta property="og:url" content="https://ashwaniashu.github.io/ai-engineering-journal/articles/knowledge-graphs.html">
+  <meta property="og:site_name" content="AI Engineering Journal">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Knowledge Graphs & GraphRAG: Relationship-Aware Retrieval | AI Engineering Journal">
+  <meta name="twitter:description" content="A practical reference design for knowledge graphs, entity resolution, bounded traversal and evidence-grounded retrieval.">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../article.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "@id": "https://ashwaniashu.github.io/ai-engineering-journal/articles/knowledge-graphs.html#blogposting",
+    "headline": "Knowledge Graphs & GraphRAG: Relationship-Aware Retrieval",
+    "description": "A practical reference design for knowledge graphs, entity resolution, bounded traversal and evidence-grounded retrieval.",
+    "mainEntityOfPage": "https://ashwaniashu.github.io/ai-engineering-journal/articles/knowledge-graphs.html",
+    "author": {
+      "@type": "Person",
+      "@id": "https://ashwaniashu.github.io/ai-engineering-journal/#ashwani-ashu",
+      "name": "Ashwani Ashu",
+      "url": "https://ashwaniashu.github.io/ai-engineering-journal/#about"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://ashwaniashu.github.io/ai-engineering-journal/#organization",
+      "name": "AI Engineering Journal",
+      "url": "https://ashwaniashu.github.io/ai-engineering-journal/"
+    },
+    "isPartOf": { "@id": "https://ashwaniashu.github.io/ai-engineering-journal/#website" },
+    "inLanguage": "en"
+  }
+  </script>
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="../">AI Engineering Journal<span>.</span></a>
+    <nav aria-label="Main navigation">
+      <a href="../#articles">Articles</a>
+      <a href="../#topics">Topics</a>
+      <a href="../#about">About</a>
+      <a href="../account.html">Account</a>
+    </nav>
+  </header>
+  <p class="site-status" data-site-status role="status" aria-live="polite" hidden></p>
+  <main class="article-page">
+    <p class="breadcrumbs"><a href="../">Home</a> / Knowledge engineering</p>
+    <p class="eyebrow">KNOWLEDGE ENGINEERING</p>
+    <h1>Knowledge Graphs & GraphRAG: Relationship-Aware Retrieval</h1>
+    <p class="article-lede">A practical reference design for knowledge graphs, entity resolution, bounded traversal and evidence-grounded retrieval.</p>
+    <p class="article-meta">By <a href="../#about">Ashwani Ashu</a> · AI Engineering Journal · Practical engineering guide</p>
+    <button class="bookmark-button" type="button" data-bookmark-slug="knowledge-graphs" aria-pressed="false">Save article</button>
+    
+
+<div class="callout"><strong>Scope:</strong> This is an independent learning/reference design using invented engineering data, not a claim of production aerospace or Neo4j project experience.</div>
+<h2>When a graph changes the retrieval problem</h2>
+<p>A semantic search engine retrieves passages close to a query. But consider “Which service components are affected by a dependency that has an unresolved issue?” The answer may require following a component-to-dependency-to-issue path across several records. A knowledge graph represents these relationships explicitly. It complements, rather than necessarily replaces, keyword and vector retrieval. A relational database can also solve many structured queries; choose a graph when relationship traversal, evolving schema or multi-hop discovery warrants it.</p>
+<figure><img src="../assets/diagrams/graph-retrieval.svg" alt="GraphRAG: entities, edges and evidence: A reference design using synthetic engineering records." width="740" height="539" loading="lazy" style="max-width:100%;height:auto;display:block"><figcaption>A reference design using synthetic engineering records. Illustrative reference architecture, not a deployed client system.</figcaption></figure>
+<h2>Define a small, versioned schema</h2>
+<p>For an invented engineering catalog, use <code>Component</code>, <code>Dependency</code>, <code>Issue</code> and <code>Document</code> nodes. Use typed edges such as <code>DEPENDS_ON</code>, <code>HAS_ISSUE</code> and <code>DOCUMENTED_IN</code>. Store stable identifiers, tenant, source revision and validity dates; attach provenance to extracted relationships. Normalize aliases and merge entities only with sufficient evidence. Ambiguous names and incorrectly merged entities can silently create false paths.</p>
+<h3>Example Cypher query</h3>
+<p>The following is a parameterized, read-only query template for a Neo4j graph with the schema above. It assumes every node has a tenant attribute and the relevant relationship is current; a real implementation must also enforce relationship-level provenance, temporal validity and authorization. It is illustrative and was not executed against a live Neo4j instance.</p>
+<pre><code>MATCH (c:Component {id: $component_id, tenant: $tenant})
+      -[:DEPENDS_ON]-&gt;(d:Dependency {tenant: $tenant})
+      -[:HAS_ISSUE]-&gt;(i:Issue {tenant: $tenant})
+WHERE i.status = &#x27;OPEN&#x27;
+RETURN DISTINCT c.id AS component, d.id AS dependency,
+       i.id AS issue, i.source_id AS evidence
+ORDER BY issue
+LIMIT 25</code></pre>
+<p>Derive <code>$tenant</code> from authenticated identity, not model output. Use allowlisted query templates or strict validation, read-only credentials, result limits and timeouts. Avoid accepting arbitrary model-generated Cypher as trusted code.</p>
+<h2>Build a tiny offline graph traversal</h2>
+<p>This Python example runs without a database or API key. It models two typed hops and returns evidence IDs for an invented component. It demonstrates the retrieval idea, not a full GraphRAG system.</p>
+<pre><code>dependencies = {&quot;C-01&quot;: [&quot;D-02&quot;], &quot;C-02&quot;: [&quot;D-03&quot;]}
+issues = {&quot;D-02&quot;: [(&quot;I-9&quot;, &quot;OPEN&quot;, &quot;DOC-4&quot;)],
+          &quot;D-03&quot;: [(&quot;I-8&quot;, &quot;CLOSED&quot;, &quot;DOC-5&quot;)]}
+
+def open_issues(component):
+    return [(dep, issue, source)
+            for dep in dependencies.get(component, [])
+            for issue, status, source in issues.get(dep, [])
+            if status == &quot;OPEN&quot;]
+
+assert open_issues(&quot;C-01&quot;) == [(&quot;D-02&quot;, &quot;I-9&quot;, &quot;DOC-4&quot;)]
+assert open_issues(&quot;C-02&quot;) == []</code></pre>
+<h2>Hybrid GraphRAG retrieval</h2>
+<p>First resolve the entity from the query, using exact IDs where possible and semantic lookup where appropriate. Traverse a bounded, typed neighborhood, retrieve the cited source passages, deduplicate and rank by relevance. Feed both relationship paths and textual evidence into the model. If an edge is unverified or a source is missing, abstain or explicitly mark uncertainty. A graph-only answer can be just as misleading as a vector-only answer when the underlying data is wrong.</p>
+<h2>Evaluation and trade-offs</h2>
+<p>Compare vector-only retrieval against graph-enhanced retrieval on the same synthetic corpus: single-hop questions, multi-hop questions, ambiguous aliases, stale edges and unanswerable queries. Evaluate entity resolution precision, path correctness, evidence recall, claim support, latency and storage/index maintenance cost. Graph construction and maintenance add complexity; do not infer an improvement before measuring it. High-degree nodes can create combinatorial expansion, so constrain depth, relationship types and candidate count.</p>
+<div class="callout"><strong>Suggested lab:</strong> implement the schema in Neo4j, populate a small synthetic catalog with source IDs, add a vector baseline, and publish a reproducible comparison. This is a proposed experiment; no measured GraphRAG improvement is claimed here.</div>
+<p>Continue with <a href="rag-pipeline.html">RAG retrieval and ranking</a> and <a href="llm-evaluation.html">evaluation and release gates</a>.</p>
+<h2>Further reading</h2><ul><li><a href="https://neo4j.com/docs/neo4j-graphrag-python/current/">Neo4j GraphRAG Python documentation</a></li><li><a href="https://neo4j.com/docs/neo4j-graphrag-python/current/user_guide_rag.html">Neo4j — RAG user guide</a></li><li><a href="https://arxiv.org/abs/2404.16130">Edge et al. — From Local to Global: A Graph RAG Approach</a></li></ul>
+
+    <section class="related-articles">
+      <h2>Continue learning</h2>
+      <ul>
+        <li><a href="rag-pipeline.html">Production RAG architecture</a></li>
+        <li><a href="ai-agents.html">AI agent architecture: tools, state, and control loops</a></li>
+        <li><a href="ai-system-design.html">Production GenAI system design: latency and reliability</a></li>
+      </ul>
+      <p><a href="../">← Back to AI Engineering Journal</a></p>
+    </section>
+  </main>
+  <footer><p>© 2026 AI Engineering Journal · Practical perspectives on building AI systems.</p></footer>
+  <script src="../supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" defer></script>
+  <script src="../site-auth.js" defer></script>
+</body>
+</html>

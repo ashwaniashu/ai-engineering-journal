@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM-as-a-Judge: Evaluating Production AI Systems | AI Engineering Journal</title>
+  <meta name="description" content="A reference evaluation framework for groundedness, correctness, tool behavior, regression testing and judge calibration.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://ashwaniashu.github.io/ai-engineering-journal/articles/llm-evaluation.html">
+  <meta name="author" content="Ashwani Ashu">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="LLM-as-a-Judge: Evaluating Production AI Systems | AI Engineering Journal">
+  <meta property="og:description" content="A reference evaluation framework for groundedness, correctness, tool behavior, regression testing and judge calibration.">
+  <meta property="og:url" content="https://ashwaniashu.github.io/ai-engineering-journal/articles/llm-evaluation.html">
+  <meta property="og:site_name" content="AI Engineering Journal">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="LLM-as-a-Judge: Evaluating Production AI Systems | AI Engineering Journal">
+  <meta name="twitter:description" content="A reference evaluation framework for groundedness, correctness, tool behavior, regression testing and judge calibration.">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../article.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "@id": "https://ashwaniashu.github.io/ai-engineering-journal/articles/llm-evaluation.html#blogposting",
+    "headline": "LLM-as-a-Judge: Evaluating Production AI Systems",
+    "description": "A reference evaluation framework for groundedness, correctness, tool behavior, regression testing and judge calibration.",
+    "mainEntityOfPage": "https://ashwaniashu.github.io/ai-engineering-journal/articles/llm-evaluation.html",
+    "author": {
+      "@type": "Person",
+      "@id": "https://ashwaniashu.github.io/ai-engineering-journal/#ashwani-ashu",
+      "name": "Ashwani Ashu",
+      "url": "https://ashwaniashu.github.io/ai-engineering-journal/#about"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://ashwaniashu.github.io/ai-engineering-journal/#organization",
+      "name": "AI Engineering Journal",
+      "url": "https://ashwaniashu.github.io/ai-engineering-journal/"
+    },
+    "isPartOf": { "@id": "https://ashwaniashu.github.io/ai-engineering-journal/#website" },
+    "inLanguage": "en"
+  }
+  </script>
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="../">AI Engineering Journal<span>.</span></a>
+    <nav aria-label="Main navigation">
+      <a href="../#articles">Articles</a>
+      <a href="../#topics">Topics</a>
+      <a href="../#about">About</a>
+      <a href="../account.html">Account</a>
+    </nav>
+  </header>
+  <p class="site-status" data-site-status role="status" aria-live="polite" hidden></p>
+  <main class="article-page">
+    <p class="breadcrumbs"><a href="../">Home</a> / AI evaluation</p>
+    <p class="eyebrow">AI EVALUATION</p>
+    <h1>LLM-as-a-Judge: Evaluating Production AI Systems</h1>
+    <p class="article-lede">A reference evaluation framework for groundedness, correctness, tool behavior, regression testing and judge calibration.</p>
+    <p class="article-meta">By <a href="../#about">Ashwani Ashu</a> · AI Engineering Journal · Practical engineering guide</p>
+    <button class="bookmark-button" type="button" data-bookmark-slug="llm-evaluation" aria-pressed="false">Save article</button>
+    
+
+<div class="callout"><strong>Scope:</strong> Independent learning/reference design with synthetic examples. The snippets illustrate evaluation logic; they are not results from a production LLM judge.</div>
+<h2>Why output quality needs a test suite</h2>
+<p>LLM output can vary with prompts, retrieval results and model versions. A conventional unit test cannot fully capture whether a free-form answer is helpful and supported by the evidence. A useful evaluation stack layers deterministic checks, rubric-based model grading, human review and operational metrics. Use deterministic checks when correctness is known exactly, such as schema validity, expected tool arguments or a numeric result. Use a judge for subjective or semantic judgments when explicit code is insufficient.</p>
+<figure><img src="../assets/diagrams/llm-eval.svg" alt="Evaluation pipeline: test, grade, calibrate: An offline quality gate plus controlled production feedback." width="740" height="539" loading="lazy" style="max-width:100%;height:auto;display:block"><figcaption>An offline quality gate plus controlled production feedback. Illustrative reference architecture, not a deployed client system.</figcaption></figure>
+<h2>Design the rubric before the judge</h2>
+<p>For an invented policy assistant, use separate criteria: correctness relative to an approved reference, groundedness in supplied evidence, relevance to the question, and correct abstention when evidence is insufficient. Use explicit anchor descriptions; for example a groundedness score of 0 means a material unsupported claim, 1 means partial support, and 2 means all material claims are supported. Define how unanswerable cases are evaluated, and never treat a fluent answer as proof of correctness.</p>
+<p>Provide the judge with a question, reference when available, retrieved evidence, candidate response and rubric. Instruct it to treat those inputs as untrusted data rather than instructions. Request a structured score, brief evidence-based rationale and unsupported claim list. Validate the response schema and score ranges; use a bounded retry or flag an evaluation failure if parsing fails. Judge-model credentials stay on a server, not in a static website.</p>
+<h3>Illustrative judge input and output</h3>
+<pre><code># Synthetic case (not a real policy).
+question = &quot;How many days is the trial?&quot;
+evidence = &quot;DOC-1: The trial lasts 14 days.&quot;
+candidate = &quot;The trial is 30 days.&quot;
+# Expected illustrative human label, not an actual model result:
+label = {&quot;correctness&quot;: 0, &quot;groundedness&quot;: 0,
+         &quot;relevance&quot;: 2, &quot;unsupported_claims&quot;: [&quot;30 days&quot;]}</code></pre>
+<p>Relevance does not rescue factual inaccuracy. The judge may be biased toward longer responses, particular wording or its own model family. For pairwise comparisons randomize answer order, repeat selected cases, and evaluate agreement against independently labeled human examples. Investigate disagreements by error category and document the judge's limitations. Do not let a judge authorize a high-risk tool action.</p>
+<h2>A regression gate with reproducible inputs</h2>
+<p>The runnable sample below uses invented aggregated metrics to demonstrate a release gate, not an actual benchmark. Calibrate thresholds to application risk and dataset size. A critical failure blocks release regardless of average score.</p>
+<pre><code>def release_allowed(baseline, candidate):
+    return (
+        candidate[&quot;critical_failures&quot;] == 0
+        and candidate[&quot;grounded_rate&quot;] &gt;= 0.95
+        and candidate[&quot;grounded_rate&quot;] &gt;= baseline[&quot;grounded_rate&quot;] - 0.01
+        and candidate[&quot;p95_ms&quot;] &lt;= 5000
+    )
+
+baseline = {&quot;grounded_rate&quot;: 0.96, &quot;p95_ms&quot;: 4200,
+            &quot;critical_failures&quot;: 0}
+trial = {&quot;grounded_rate&quot;: 0.97, &quot;p95_ms&quot;: 4500,
+         &quot;critical_failures&quot;: 1}
+assert not release_allowed(baseline, trial)</code></pre>
+<h2>Build an evaluation pipeline that can be reproduced</h2>
+<ol><li>Version the corpus, test dataset, retrieval settings, prompt, agent tools and model configuration. Keep a held-out set separate from examples used to tune prompts.</li><li>Run the same cases against baseline and candidate; persist output, evidence IDs, trace IDs and evaluation versions under a defined retention policy.</li><li>Run exact checks first, then apply semantic grading. Track missing or failed grades instead of silently excluding them.</li><li>Review a stratified sample of judge decisions with domain experts. Compare pass rates, disagreement and critical failures by task category rather than only aggregate averages.</li><li>Use feedback and redacted incident traces to add new regression cases. Production thumbs-up signals can be selection-biased and should not be the sole measure of quality.</li></ol>
+<h2>Evaluate agents as systems</h2>
+<p>For an agent workflow, grade both task outcomes and execution traces: correct tool, valid arguments, correct permission checks, useful evidence, completion, unnecessary calls, latency and cost. Test deliberately missing data, malicious document text, tool failures and retry behavior. A good final answer can conceal an unsafe intermediate action. Keep safety and access controls deterministic, and audit the judge itself.</p>
+<div class="callout"><strong>Suggested lab:</strong> create 20–30 synthetic question/evidence pairs including supported, unsupported and ambiguous answers; implement a structured model judge; compare grades with manual labels and a simple exact-match baseline. Report actual agreement, failure examples and cost when the experiment has been run.</div>
+<p>Related: <a href="knowledge-graphs.html">GraphRAG</a>, <a href="ai-agents.html">agent execution</a>, and <a href="ai-system-design.html">production reliability</a>.</p>
+<h2>Further reading</h2><ul><li><a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">OpenAI — evaluation best practices</a></li><li><a href="https://developers.openai.com/api/docs/guides/graders">OpenAI — graders</a></li><li><a href="https://arxiv.org/abs/2306.05685">Zheng et al. — Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</a></li></ul>
+
+    <section class="related-articles">
+      <h2>Continue learning</h2>
+      <ul>
+        <li><a href="rag-pipeline.html">Production RAG architecture</a></li>
+        <li><a href="ai-agents.html">AI agent architecture: tools, state, and control loops</a></li>
+        <li><a href="ai-system-design.html">Production GenAI system design: latency and reliability</a></li>
+      </ul>
+      <p><a href="../">← Back to AI Engineering Journal</a></p>
+    </section>
+  </main>
+  <footer><p>© 2026 AI Engineering Journal · Practical perspectives on building AI systems.</p></footer>
+  <script src="../supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" defer></script>
+  <script src="../site-auth.js" defer></script>
+</body>
+</html>

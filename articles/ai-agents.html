@@ -107,6 +107,48 @@
 <div class="callout"><strong>Engineering takeaway:</strong> an agent is a model-driven control loop inside a normal software system. Keep execution, permissions, validation, and observability under application control.</div>
 <p>When an agent depends on external knowledge, the <a href="rag-pipeline.html">RAG pipeline architecture guide</a> explains ingestion, retrieval, grounded generation, and evaluation. For production request handling, see the <a href="ai-system-design.html">GenAI system design guide</a>.</p>
 
+
+<h2>Reference architecture: a bounded agent harness</h2>
+<p>Imagine a synthetic engineering support assistant that diagnoses failed build jobs. A log specialist retrieves failure evidence, a code specialist inspects relevant changes, and a coordinator assembles a recommendation. A deterministic policy layer—not the model—decides which tools are available and whether a proposed action requires approval.</p>
+<figure><img src="../assets/diagrams/agent-harness.svg" alt="Agent execution: control and trust: The application, not the model, owns the execution boundary." width="740" height="539" loading="lazy" style="max-width:100%;height:auto;display:block"><figcaption>The application, not the model, owns the execution boundary. Illustrative reference architecture, not a deployed client system.</figcaption></figure>
+<h3>Choose an orchestration pattern deliberately</h3>
+<ul><li><strong>Router:</strong> classify a request and dispatch it to one specialist. Good when task categories are well separated; test misrouting and ambiguity.</li><li><strong>Supervisor:</strong> delegate bounded subtasks and combine results. Useful for different tool scopes or expertise; adds coordination latency and introduces inconsistent intermediate results.</li><li><strong>Plan-and-Execute:</strong> plan explicit steps before executing, revise only when observations invalidate the plan. Good for long dependencies; cap re-planning.</li><li><strong>Reflection:</strong> use a separate verification step or rubric to detect missing evidence. Reflection is not a guarantee of correctness; bound the loop and use independent evidence or checks.</li></ul>
+<p>Use a deterministic workflow for predictable operations. Add autonomous decisions only where uncertainty warrants them. Compare completion rate and cost against a simpler single-agent or rule-based baseline before introducing a team of agents.</p>
+<h3>Typed tools and bounded execution</h3>
+<p>The following runnable Python example illustrates a read-only tool boundary and a maximum number of steps. A real model proposes typed calls; this sample substitutes a deterministic sequence so the harness itself can be tested offline. No external service is called.</p>
+<pre><code>from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Action:
+    tool: str
+    job_id: str
+
+def inspect_log(job_id):
+    return {&quot;job&quot;: job_id, &quot;status&quot;: &quot;failed&quot;}
+
+def run(actions, allowed_jobs, max_steps=3):
+    tools = {&quot;inspect_log&quot;: inspect_log}
+    results = []
+    for i, action in enumerate(actions):
+        if i &gt;= max_steps:
+            raise RuntimeError(&quot;Step budget exhausted&quot;)
+        if action.tool not in tools or action.job_id not in allowed_jobs:
+            raise PermissionError(&quot;Action outside authorized scope&quot;)
+        results.append(tools[action.tool](action.job_id))
+    return results
+
+assert run([Action(&quot;inspect_log&quot;, &quot;build-7&quot;)], {&quot;build-7&quot;})[0][&quot;status&quot;] == &quot;failed&quot;</code></pre>
+<p>In production, validate arguments against a schema, check permissions using the authenticated principal rather than model-provided identity, and handle timeouts. Mutating operations need explicit approval where appropriate and an idempotency key. Replaying a checkpoint must not repeat a successful external write.</p>
+<h3>State, context and memory</h3>
+<p>Separate workflow state (step, pending approvals, tool results), conversation history, and durable user preferences. Persist only what is necessary, with retention and tenant isolation. Store a reference to large artifacts instead of copying them into every prompt. Compress older history without discarding permissions or unresolved commitments. Checkpoint between externally visible steps; keep per-task IDs and optimistic version checks so concurrent runs cannot silently overwrite each other.</p>
+<h2>MCP versus A2A: different integration boundaries</h2>
+<p>Model Context Protocol (MCP) connects an AI application to external tools and resources. An MCP client discovers capabilities and invokes tools exposed by a server. Agent2Agent (A2A) supports interoperability between independent agent systems, including exchanging task context and outputs. They are complementary: a coordinator can delegate a task to another agent through A2A, and that agent can use an MCP tool to access a service. Neither protocol automatically makes a tool trustworthy or delegates a user's authorization correctly.</p>
+<p>Keep service credentials on the backend, authorize each invocation, validate remote outputs and pin compatible protocol/SDK versions. Model-visible tool descriptions and returned data may be adversarial. Treat them as untrusted and never allow them to override policy. Separate external tool execution from instructions that determine the workflow.</p>
+<h2>Evaluation beyond the final answer</h2>
+<p>Capture the proposed tool, validated arguments, result status, elapsed time, agent state transitions and final outcome. Use scenario-based tests: correct routing, permission denial, unavailable tools, contradictory evidence, repeated tool calls, and graceful escalation. Track successful task completion, unsafe-action rate, unnecessary tool calls, tokens and cost. Include tests where the final text looks correct but the wrong external action was attempted. See the <a href="llm-evaluation.html">evaluation guide</a> for scorecards and release gates.</p>
+<div class="callout"><strong>Design rule:</strong> let models propose; let software enforce. A robust agent is a bounded execution system with clear contracts, recoverable state, observable outcomes and a meaningful failure path.</div>
+<h2>Further reading</h2><ul><li><a href="https://docs.langchain.com/oss/javascript/langgraph/thinking-in-langgraph">LangGraph — thinking in graphs and durable execution</a></li><li><a href="https://modelcontextprotocol.io/">MCP — official specification and ecosystem</a></li><li><a href="https://a2a-protocol.org/latest/">A2A — official protocol documentation</a></li><li><a href="https://arxiv.org/abs/2210.03629">ReAct — reasoning and acting with language models</a></li></ul>
+
     <section class="related-articles">
       <h2>Continue learning</h2>
       <ul>
